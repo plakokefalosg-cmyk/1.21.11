@@ -1,27 +1,14 @@
 package dev.valkyr.client.util;
 
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
+/** Shared combat/session stats. */
 public class Stats {
-   public static int fps(MinecraftClient mc) {
-      return mc != null ? mc.getCurrentFps() : 0;
-   }
+    public static double lastReach = 0;
+    public static int combo = 0;
+    public static final long sessionStart = System.currentTimeMillis();
 
-   public static String coords(MinecraftClient mc) {
-      if (mc == null || mc.player == null) {
-         return "0, 0, 0";
-      }
-      int x = (int)Math.floor(mc.player.getX());
-      int y = (int)Math.floor(mc.player.getY());
-      int z = (int)Math.floor(mc.player.getZ());
-      return x + ", " + y + ", " + z;
-   }
-
-   public static long ping(MinecraftClient mc) {
-      if (mc == null || mc.getNetworkHandler() == null || mc.player == null) {
-         return 0L;
-      }
-      var entry = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
-      return entry != null ? entry.getLatency() : 0L;
-   }
+    public static void tick(Minecraft mc) {
+        if (mc.player != null && mc.player.hurtTime > 0) combo = 0;
+    }
 }

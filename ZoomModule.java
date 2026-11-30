@@ -2,37 +2,27 @@ package dev.valkyr.client.modules;
 
 import dev.valkyr.client.ValkyrClient;
 import dev.valkyr.client.module.Module;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
+/** Hold the zoom key (default C). Implemented by temporarily lowering the FOV option. */
 public class ZoomModule extends Module {
-   private Integer saved = null;
+    private Integer saved = null;
 
-   public ZoomModule() {
-      super("zoom", "Zoom", true, 0, 0);
-   }
+    public ZoomModule() { super("zoom", "Zoom", true, 0, 0); }
+    @Override public boolean isHud() { return false; }
 
-   @Override
-   public boolean isHud() {
-      return false;
-   }
+    @Override public void tick(Minecraft mc) {
+        boolean zooming = ValkyrClient.zoomKey.isDown() && mc.screen == null;
+        if (zooming && saved == null) {
+            saved = mc.options.fov().get();
+            mc.options.fov().set(30);
+        } else if (!zooming && saved != null) {
+            mc.options.fov().set(saved);
+            saved = null;
+        }
+    }
 
-   @Override
-   public void tick(MinecraftClient mc) {
-      boolean zooming = ValkyrClient.zoomKey != null && ValkyrClient.zoomKey.isPressed() && mc.currentScreen == null;
-      if (zooming && this.saved == null) {
-         this.saved = mc.options.getFov().getValue();
-         mc.options.getFov().setValue(30);
-      } else if (!zooming && this.saved != null) {
-         mc.options.getFov().setValue(this.saved);
-         this.saved = null;
-      }
-   }
-
-   @Override
-   public void onDisable(MinecraftClient mc) {
-      if (this.saved != null && mc != null && mc.options != null) {
-         mc.options.getFov().setValue(this.saved);
-         this.saved = null;
-      }
-   }
+    @Override public void onDisable(Minecraft mc) {
+        if (saved != null) { mc.options.fov().set(saved); saved = null; }
+    }
 }

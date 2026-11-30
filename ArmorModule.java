@@ -2,53 +2,28 @@ package dev.valkyr.client.modules;
 
 import dev.valkyr.client.module.Module;
 import dev.valkyr.client.util.Draw;
-import java.util.ArrayList;
-import java.util.List;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 
 public class ArmorModule extends Module {
-   private static final EquipmentSlot[] ARMOR_SLOTS = {
-      EquipmentSlot.HEAD,
-      EquipmentSlot.CHEST,
-      EquipmentSlot.LEGS,
-      EquipmentSlot.FEET
-   };
+    private static final EquipmentSlot[] SLOTS =
+            {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
-   public ArmorModule() {
-      super("armor", "Armor HUD", true, 4, 50);
-   }
+    public ArmorModule() { super("armor", "Armor Status", true, 4, 220); }
 
-   @Override
-   public void render(Draw d) {
-      if (d.mc.player == null) {
-         return;
-      }
-      List<ItemStack> stacks = new ArrayList<>();
-      for (EquipmentSlot slot : ARMOR_SLOTS) {
-         ItemStack stack = d.mc.player.getEquippedStack(slot);
-         if (!stack.isEmpty()) {
-            stacks.add(stack);
-         }
-      }
-      int yOffset = 0;
-      for (ItemStack stack : stacks) {
-         d.item(stack, 0, yOffset);
-         if (stack.isDamageable()) {
-            int rem = stack.getMaxDamage() - stack.getDamage();
-            d.text(String.valueOf(rem), 20, yOffset + 4, this.col());
-         }
-         yOffset += 18;
-      }
-   }
-
-   @Override
-   public int width(Draw d) {
-      return 52;
-   }
-
-   @Override
-   public int height(Draw d) {
-      return 74;
-   }
+    @Override public void render(Draw d) {
+        int row = 0;
+        for (EquipmentSlot slot : SLOTS) {
+            ItemStack s = d.mc.player.getItemBySlot(slot);
+            if (s.isEmpty()) continue;
+            d.item(s, 0, row * 18);
+            if (s.isDamageableItem()) {
+                String dur = String.valueOf(s.getMaxDamage() - s.getDamageValue());
+                d.text(dur, 20, row * 18 + 5, 0xFFFFFFFF);
+            }
+            row++;
+        }
+    }
+    @Override public int width(Draw d) { return 50; }
+    @Override public int height(Draw d) { return 72; }
 }

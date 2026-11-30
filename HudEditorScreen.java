@@ -3,85 +3,76 @@ package dev.valkyr.client.gui;
 import dev.valkyr.client.ValkyrClient;
 import dev.valkyr.client.module.Module;
 import dev.valkyr.client.util.Draw;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
+/** Drag HUD elements around. Scroll wheel over an element resizes it. */
 public class HudEditorScreen extends Screen {
-   private Module dragging = null;
-   private int dragOffsetX;
-   private int dragOffsetY;
+    private final Screen parent;
+    private Module dragging;
+    private int offX, offY;
 
-   public HudEditorScreen() {
-      super(Text.literal("Valkyr HUD Editor"));
-   }
+    public HudEditorScreen(Screen parent) {
+        super(Component.literal("Edit HUD"));
+        this.parent = parent;
+    }
 
-   @Override
-   public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-      super.render(context, mouseX, mouseY, delta);
-      MinecraftClient mc = MinecraftClient.getInstance();
-      Draw d = new Draw(context, mc);
-      d.centerText("HUD Editor - Drag modules (ESC to save)", this.width / 2, 12, 0xFFFFFFFF);
+    @Override public void render(GuiGraphics g, int mx, int my, float delta) {
+        super.render(g, mx, my, delta);
+        Draw d = new Draw(g, minecraft);
+        d.text("Drag elements to move them. Scroll to resize. ESC to finish.", 6, height - 14, 0xFFAAAAAA);
+        for (Module m : ValkyrClient.modules.all) {
+            if (!m.enabled || !m.isHud()) continue;
+            var pose = g.pose();
+            pose.pushMatrix();
+            pose.translate(m.x, m.y);
+            pose.scale(m.scale, m.scale);
+            m.render(d);
+            pose.popMatrix();
+            int w = (int) (m.width(d) * m.scale), h = (int) (m.height(d) * m.scale);
+            d.outline(m.x - 2, m.y - 2, m.x + w + 2, m.y + h + 2, m == dragging ? dev.valkyr.client.util.Theme.accent() : 0xFF888888);
+        }
+    }
 
-      for (Module m : ValkyrClient.moduleManager().getModules()) {
-         if (!m.enabled || !m.isHud()) {
-            continue;
-         }
-         int w = m.width(d);
-         int h = m.height(d);
-         d.outline(m.x - 1, m.y - 1, m.x + w + 1, m.y + h + 1, 0xAA38BDF8);
-         context.getMatrices().pushMatrix();
-         context.getMatrices().translate((float)m.x, (float)m.y);
-         m.render(d);
-         context.getMatrices().popMatrix();
-      }
-   }
+    private Module hit(double mx, double my) {
+        Draw d = new Draw(null, minecraft);
+        var list = ValkyrClient.modules.all;
+        for (int i = list.size() - 1; i >= 0; i--) {
+            Module m = list.get(i);
+            if (!m.enabled || !m.isHud()) continue;
+            int w = (int) (m.width(d) * m.scale), h = (int) (m.height(d) * m.scale);
+            if (mx >= m.x - 2 && mx <= m.x + w + 2 && my >= m.y - 2 && my <= m.y + h + 2) return m;
+        }
+        return null;
+    }
 
-   @Override
-   public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
-      double mouseX = click.x();
-      double mouseY = click.y();
-      MinecraftClient mc = MinecraftClient.getInstance();
-      Draw d = new Draw(new DrawContext(mc, mc.getBufferBuilders().getEntityVertexConsumers()), mc);
+    @Override public boolean mouseClicked(MouseButtonEvent e, boolean dbl) {
+        Module m = hit(e.x(), e.y());
+        if (m != null) { dragging = m; offX = (int) e.x() - m.x; offY = (int) e.y() - m.y; return true; }
+        return super.mouseClicked(e, dbl);
+    }
 
-      for (Module m : ValkyrClient.moduleManager().getModules()) {
-         if (!m.enabled || !m.isHud()) {
-            continue;
-         }
-         int w = m.width(d);
-         int h = m.height(d);
-         if (mouseX >= m.x && mouseX <= m.x + w && mouseY >= m.y && mouseY <= m.y + h) {
-            this.dragging = m;
-            this.dragOffsetX = (int)mouseX - m.x;
-            this.dragOffsetY = (int)mouseY - m.y;
+    @Override public boolean mouseDragged(MouseButtonEvent e, double dx, double dy) {
+        if (dragging != null) {
+            dragging.x = Math.max(0, Math.min(width - 10, (int) e.x() - offX));
+            dragging.y = Math.max(0, Math.min(height - 10, (int) e.y() - offY));
             return true;
-         }
-      }
-      return super.mouseClicked(click, doubled);
-   }
+        }
+        return super.mouseDragged(e, dx, dy);
+    }
 
-   @Override
-   public boolean mouseDragged(net.minecraft.client.gui.Click click, double deltaX, double deltaY) {
-      if (this.dragging != null) {
-         this.dragging.x = (int)click.x() - this.dragOffsetX;
-         this.dragging.y = (int)click.y() - this.dragOffsetY;
-         return true;
-      }
-      return super.mouseDragged(click, deltaX, deltaY);
-   }
+    @Override public boolean mouseReleased(MouseButtonEvent e) { dragging = null; return super.mouseReleased(e); }
 
-   @Override
-   public boolean mouseReleased(net.minecraft.client.gui.Click click) {
-      if (this.dragging != null) {
-         this.dragging = null;
-         return true;
-      }
-      return super.mouseReleased(click);
-   }
+    @Override public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        Module m = hit(mx, my);
+        if (m != null) { m.scale = (float) Math.max(0.5, Math.min(3.0, m.scale + sy * 0.1)); return true; }
+        return super.mouseScrolled(mx, my, sx, sy);
+    }
 
-   @Override
-   public boolean shouldPause() {
-      return false;
-   }
+    @Override public void onClose() {
+        ValkyrClient.modules.save();
+        minecraft.setScreen(parent);
+    }
 }
