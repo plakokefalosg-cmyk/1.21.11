@@ -1,4 +1,4 @@
-name: Build Valkyr Client from Zip
+name: Build Valkyr Client
 
 on:
   push:
@@ -24,20 +24,25 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Unzip source archive and locate project root
+      - name: Unzip source zip and find project folder
         run: |
+          rm -rf extracted
           mkdir -p extracted
-          unzip -o "*.zip" -d extracted
-          PROJECT_DIR=$(dirname "$(find extracted -maxdepth 3 -name 'build.gradle' | head -n 1)")
-          if [ -z "$PROJECT_DIR" ] || [ "$PROJECT_DIR" = "." ]; then
-            echo "Could not find build.gradle inside extracted zip"
+          unzip -q -o "*.zip" -d extracted
+          GRADLE_FILE=$(find extracted -name 'build.gradle' -o -name 'build.gradle.kts' | head -n 1)
+          if [ -z "$GRADLE_FILE" ]; then
+            echo "ERROR: No build.gradle found inside the zip file."
             exit 1
           fi
+          PROJECT_DIR=$(dirname "$GRADLE_FILE")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Building from: $PROJECT_DIR"
 
-      - name: Build Mod Jar
+      - name: Build JAR
         working-directory: ${{ env.PROJECT_DIR }}
-        run: gradle build
+        env:
+          GRADLE_OPTS: "-Xmx1536m -XX:MaxMetaspaceSize=512m"
+        run: gradle build --no-daemon --max-workers=1
 
       - name: Upload Built JAR
         uses: actions/upload-artifact@v4
