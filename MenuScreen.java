@@ -4,10 +4,13 @@ import dev.valkyr.client.ValkyrClient;
 import dev.valkyr.client.module.Module;
 import dev.valkyr.client.util.Draw;
 import dev.valkyr.client.util.Theme;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,7 +18,7 @@ import java.util.Locale;
 
 /** Lunar-style layout: header tabs, profile list, filter chips + search, big mod cards with OPTIONS / ENABLED buttons. */
 public class MenuScreen extends Screen {
-    private static final ResourceLocation LOGO = ResourceLocation.fromNamespaceAndPath("valkyr", "textures/gui/logo.png");
+    private static final Identifier LOGO = Identifier.fromNamespaceAndPath("valkyr", "textures/gui/logo.png");
 
     private static final int BG = 0xF2222120, DARK = 0xFF1B1A19, HEADER = 0xFF2A2927, BORDER = 0xFF3C3B39;
     private static final int CARD = 0xFF333230, CARD_HOVER = 0xFF3C3B39, BTN = 0xFF4A4947, BTN_HOVER = 0xFF5A5957;
@@ -96,8 +99,8 @@ public class MenuScreen extends Screen {
     }
 
     // ================= main render =================
-    @Override public void render(GuiGraphics g, int mx, int my, float delta) {
-        super.render(g, mx, my, delta);
+    @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
+        super.extractRenderState(g, mx, my, delta);
         hits.clear();
         Draw d = new Draw(g, minecraft);
         accent = Theme.accent();
@@ -168,7 +171,7 @@ public class MenuScreen extends Screen {
         button(d, px + 8, py + ph - 44, 68, 15, "NEW PROFILE", BTN, BTN_HOVER, MUTED, 0, mx, my,
                 () -> ValkyrClient.modules.saveAsNewProfile());
         button(d, px + 8, py + ph - 25, 68, 17, "EDIT HUD", accentDim, accent, TEXT, 1, mx, my,
-                () -> minecraft.setScreen(new HudEditorScreen(this)));
+                () -> minecraft.gui.setScreen(new HudEditorScreen(this)));
     }
 
     private String trim(Draw d, String s, int maxW) {
@@ -356,37 +359,38 @@ public class MenuScreen extends Screen {
     }
 
     // ================= input =================
-    @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    @Override public boolean mouseClicked(MouseButtonEvent e, boolean dbl) {
+        boolean wasFocused = searchFocused;
         searchFocused = false; // a hit on the search box turns it back on
         for (int i = hits.size() - 1; i >= 0; i--) {
             Hit h = hits.get(i);
-            if (mouseX >= h.x1() && mouseX < h.x2() && mouseY >= h.y1() && mouseY < h.y2()) {
+            if (e.x() >= h.x1() && e.x() < h.x2() && e.y() >= h.y1() && e.y() < h.y2()) {
                 h.run().run();
                 return true;
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(e, dbl);
     }
 
-    @Override public boolean charTyped(char codePoint, int modifiers) {
-        if (searchFocused && tab.equals("MODS") && open == null && codePoint >= 32 && search.length() < 24) {
-            search += String.valueOf(codePoint);
+    @Override public boolean charTyped(CharacterEvent e) {
+        if (searchFocused && tab.equals("MODS") && open == null && e.codepoint() >= 32 && search.length() < 24) {
+            search += new String(Character.toChars(e.codepoint()));
             scrollRow = 0;
             return true;
         }
-        return super.charTyped(codePoint, modifiers);
+        return super.charTyped(e);
     }
 
-    @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    @Override public boolean keyPressed(KeyEvent e) {
         if (searchFocused) {
-            if (keyCode == 259) { // backspace
+            if (e.key() == 259) { // backspace
                 if (!search.isEmpty()) search = search.substring(0, search.length() - 1);
                 scrollRow = 0;
                 return true;
             }
-            if (keyCode == 256 || keyCode == 257) { searchFocused = false; return true; } // esc / enter
+            if (e.key() == 256 || e.key() == 257) { searchFocused = false; return true; } // esc / enter
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(e);
     }
 
     @Override public boolean mouseScrolled(double mx, double my, double sx, double sy) {
@@ -396,6 +400,6 @@ public class MenuScreen extends Screen {
 
     @Override public void onClose() {
         ValkyrClient.modules.save();
-        minecraft.setScreen(null);
+        minecraft.gui.setScreen(null);
     }
 }

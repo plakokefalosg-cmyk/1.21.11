@@ -1,15 +1,11 @@
-# Valkyr Client — Minecraft 1.21.11 (Fabric)
+# Valkyr Client — Minecraft 1.21.11 port attempt
 
-This is a best-effort source port of the supplied 26.2 project to Minecraft 1.21.11 using official Mojang mappings.
+Target: Fabric / Minecraft 1.21.11 / Java 21.
 
-## Build with GitHub Actions
+This package corrects the project toolchain and Fabric metadata for the last obfuscated Minecraft release. The Java sources were originally written for Minecraft 26.2 and still require API migration (notably GUI rendering, screen input, HUD registration, and resource identifiers). Therefore this is a **porting work-in-progress**, not a verified working mod yet.
 
-1. Upload the contents of this folder to the root of a GitHub repository (include the hidden `.github` folder).
-2. Open the **Actions** tab and run **Build Valkyr 1.21.11**.
-3. Download the `valkyrclient-1.0.0` artifact from the completed workflow.
+## Build
 
-The mod targets Java 21, Fabric Loader 0.18.1+, and Fabric API 0.141.1+1.21.11.
+Push the extracted project contents to GitHub. The workflow at `.github/workflows/build.yml` runs `gradle build` and uploads a JAR only if compilation succeeds. Use the GitHub Actions compile errors to continue the source migration.
 
-## Notes
-
-The 26.2 source used newer rendering and input APIs. Those areas have been adapted to the 1.21.11 Mojang-mapped GUI API, but the first GitHub build is still required to reveal any remaining method or mapping differences.
+Do not install this until the Actions build succeeds and the resulting JAR contains `fabric.mod.json` and the compiled `dev/valkyr/client` classes.

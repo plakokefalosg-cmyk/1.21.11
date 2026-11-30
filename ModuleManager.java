@@ -160,11 +160,11 @@ public class ModuleManager {
             if (!m.enabled || !m.isHud()) continue;
             if (hideSensitive && m.sensitive) continue;
             var pose = d.g.pose();
-            pose.pushPose();
-            pose.translate(m.x, m.y, 0);
-            pose.scale(m.scale, m.scale, 1);
+            pose.pushMatrix();
+            pose.translate(m.x, m.y);
+            pose.scale(m.scale, m.scale);
             m.render(d);
-            pose.popPose();
+            pose.popMatrix();
         }
     }
 
