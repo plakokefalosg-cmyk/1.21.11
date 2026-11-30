@@ -25,8 +25,19 @@ jobs:
         run: |
           set -u
           mkdir -p dist
-          mapfile -t ZIPS < <(find . -iname '*.zip' -not -path './.git/*' -not -path './dist/*' -not -path './work/*')
-          if [ ${#ZIPS[@]} -eq 0 ]; then echo "No .zip files found in the repo"; exit 1; fi
+          mapfile -t ZIPS < <(find . -iname '*.zip' -not -path './.git/*' -not -path './dist/*' -not -path './work/*' -not -name 'repo-project.zip')
+          # No zip? Then treat the repo itself as the project (when it has a build file) so unzipped uploads work too.
+          if [ ${#ZIPS[@]} -eq 0 ]; then
+            if [ -f build.gradle ] || [ -f build.gradle.kts ] || [ -f pom.xml ]; then
+              echo "No zip found - building the repo itself"
+              mkdir -p work/repo && tar --exclude=./.git --exclude=./work --exclude=./dist -cf - . | tar -xf - -C work/repo
+              (cd work && zip -qr ../repo-project.zip repo) && ZIPS=(./repo-project.zip)
+            else
+              echo "Nothing to build: the repo has no .zip and no build.gradle/pom.xml. Files in the repo:"
+              find . -not -path './.git/*' -type f | head -50
+              exit 1
+            fi
+          fi
 
           n=0
           for ZIP in "${ZIPS[@]}"; do
