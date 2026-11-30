@@ -1,11 +1,24 @@
-# Valkyr Client — Minecraft 1.21.11 port attempt
+# Valkyr Client — Minecraft 1.21.11 (Fabric)
 
-Target: Fabric / Minecraft 1.21.11 / Java 21.
-
-This package corrects the project toolchain and Fabric metadata for the last obfuscated Minecraft release. The Java sources were originally written for Minecraft 26.2 and still require API migration (notably GUI rendering, screen input, HUD registration, and resource identifiers). Therefore this is a **porting work-in-progress**, not a verified working mod yet.
+Client-side HUD and utility mod. This port targets Minecraft 1.21.11, Fabric Loader 0.20.1, Fabric API 0.141.1+1.21.11, and Java 21.
 
 ## Build
 
-Push the extracted project contents to GitHub. The workflow at `.github/workflows/build.yml` runs `gradle build` and uploads a JAR only if compilation succeeds. Use the GitHub Actions compile errors to continue the source migration.
+Use JDK 21 and Gradle 9.2.1 or run the included GitHub Actions workflow.
 
-Do not install this until the Actions build succeeds and the resulting JAR contains `fabric.mod.json` and the compiled `dev/valkyr/client` classes.
+    gradle build
+
+The built mod JAR is written to `build/libs/`. Put the JAR in the instance `mods` folder together with Fabric API. Do not put the source ZIP in `mods`.
+
+## Controls
+
+- Right Shift: open the menu
+- C: hold to zoom
+- G: toggle sneak helper
+- N: waypoint key
+
+The in-game menu key can also be changed under Options → Controls → Key Binds → Valkyr Client.
+
+## Compatibility note
+
+The project source has been retargeted to 1.21.11 and its Fabric metadata declares the 1.21.11 client entrypoint. A successful build and an in-game launch are still required to verify every Minecraft/Fabric API call; this environment does not have Gradle installed and cannot download it, so I cannot honestly certify a compiled JAR here.

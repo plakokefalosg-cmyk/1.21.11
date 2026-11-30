@@ -1,10 +1,7 @@
-name: Build Valkyr 1.21.11
-
+name: Build Valkyr Client
 on:
-  workflow_dispatch:
   push:
-    branches: [ main, master ]
-
+  workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,12 +13,9 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.14.3'
-      - name: Compile and build remapped mod
-        run: gradle build --no-daemon
+          gradle-version: '9.2.1'
+      - run: gradle build
       - uses: actions/upload-artifact@v4
-        if: success()
         with:
-          name: Valkyr-1.21.11
-          path: build/libs/*\.jar
-          if-no-files-found: error
+          name: valkyr-client-1.21.11
+          path: build/libs/*.jar
