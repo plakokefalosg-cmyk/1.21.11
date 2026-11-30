@@ -1,11 +1,8 @@
-name: Build jar
+name: Zip to Jar
 
 on:
   push:
   workflow_dispatch:
-
-permissions:
-  contents: write
 
 jobs:
   build:
@@ -13,38 +10,64 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Works with either layout:
-      #   - the project files (build.gradle, src/...) committed directly, or
-      #   - a source .zip committed to the repo (any file name)
-      - name: Locate project
-        run: |
-          if [ -f build.gradle ]; then
-            echo "PROJECT=." >> $GITHUB_ENV
-          else
-            ZIP=$(find . -maxdepth 2 -iname '*.zip' -not -path './.git/*' | head -n 1)
-            if [ -z "$ZIP" ]; then echo "No build.gradle and no .zip found in the repo"; ls -la; exit 1; fi
-            echo "Using $ZIP"
-            mkdir project && unzip -q "$ZIP" -d project
-            DIR=$(dirname "$(find project -name build.gradle | head -n 1)")
-            echo "PROJECT=$DIR" >> $GITHUB_ENV
-          fi
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: |
+            21
+            25
 
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 9.5.1
 
-      - name: Build
-        working-directory: ${{ env.PROJECT }}
-        run: gradle build --no-daemon
+      - name: Turn every zip into a jar
+        run: |
+          set -u
+          mkdir -p dist
+          mapfile -t ZIPS < <(find . -iname '*.zip' -not -path './.git/*' -not -path './dist/*' -not -path './work/*')
+          if [ ${#ZIPS[@]} -eq 0 ]; then echo "No .zip files found in the repo"; exit 1; fi
+
+          n=0
+          for ZIP in "${ZIPS[@]}"; do
+            n=$((n+1))
+            NAME=$(basename "$ZIP" .zip)
+            echo "::group::$ZIP"
+            WORK="work/$n"; mkdir -p "$WORK"
+            unzip -q -o "$ZIP" -d "$WORK"
+
+            # project root = folder holding a build file, else the unzipped root
+            BF=$(find "$WORK" \( -name build.gradle -o -name build.gradle.kts -o -name pom.xml \) -not -path '*/node_modules/*' | awk '{print length, $0}' | sort -n | head -n 1 | cut -d' ' -f2-)
+            if [ -n "$BF" ]; then ROOT=$(dirname "$BF"); else ROOT="$WORK"; fi
+
+            # Minecraft 26.x needs Java 25, everything else uses 21
+            if grep -qs 'minecraft_version *= *26' "$ROOT/gradle.properties"; then
+              export JAVA_HOME="$JAVA_HOME_25_X64"
+            else
+              export JAVA_HOME="$JAVA_HOME_21_X64"
+            fi
+            export PATH="$JAVA_HOME/bin:$PATH"
+
+            if [ -f "$ROOT/build.gradle" ] || [ -f "$ROOT/build.gradle.kts" ]; then
+              echo "Gradle project"
+              ( cd "$ROOT"
+                if [ -f gradlew ]; then chmod +x gradlew; ./gradlew build --no-daemon; else gradle build --no-daemon; fi )
+              find "$ROOT/build/libs" -name '*.jar' ! -name '*-sources.jar' ! -name '*-dev.jar' ! -name '*-javadoc.jar' -exec cp {} dist/ \;
+            elif [ -f "$ROOT/pom.xml" ]; then
+              echo "Maven project"
+              ( cd "$ROOT" && mvn -B -q package -DskipTests )
+              find "$ROOT/target" -maxdepth 1 -name '*.jar' ! -name '*-sources.jar' ! -name 'original-*' -exec cp {} dist/ \;
+            else
+              echo "No build file: packing the contents into a plain jar"
+              ( cd "$ROOT" && jar cf "$GITHUB_WORKSPACE/dist/$NAME.jar" . )
+            fi
+            echo "::endgroup::"
+          done
+
+          echo "Result:"; ls -la dist
+          if ! ls dist/*.jar >/dev/null 2>&1; then echo "No jar was produced"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: valkyr-client
-          path: |
-            ${{ env.PROJECT }}/build/libs/*.jar
-            !${{ env.PROJECT }}/build/libs/*-sources.jar
+          name: jars
+          path: dist/*.jar
