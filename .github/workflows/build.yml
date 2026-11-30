@@ -1,4 +1,4 @@
-name: Build Valkyr
+name: Build Valkyr Client 1.21.11
 on:
   push:
   workflow_dispatch:
@@ -7,7 +7,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -q valkyr-1.21.11-source.zip -d project
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -16,10 +15,7 @@ jobs:
         with:
           gradle-version: 9.2.1
       - run: gradle build
-        working-directory: project
       - uses: actions/upload-artifact@v4
         with:
           name: valkyr-client-1.21.11
-          path: |
-            project/build/libs/*.jar
-            !project/build/libs/*-sources.jar
+          path: build/libs/*.jar
