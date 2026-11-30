@@ -1,12 +1,15 @@
 package dev.valkyr.client.util;
 
-/** Global look-and-feel settings, saved in valkyr.json. */
 public class Theme {
-    public static int accent = 0xFF3FD0D0;
-    public static boolean rgb = false;
-    public static boolean animations = true;
-    public static float rgbSpeed = 1f;
+   public static float rgbSpeed = 1.0F;
+   public static int accentColor = 0xFF38BDF8;
+   public static int panelBg = 0xCC111318;
+   public static int panelBorder = 0xFF2A2F3A;
+   public static int textPrimary = 0xFFFFFFFF;
+   public static int textMuted = 0xFF9CA3AF;
 
-    public static int accent() { return rgb ? Draw.rainbow(0f) : accent; }
-    public static int dim() { return Draw.lerpColor(0xFF0B1117, accent(), 0.22f); }
+   public static int accent(float alpha) {
+      int a = Math.max(0, Math.min(255, (int)(alpha * 255.0F)));
+      return (a << 24) | (accentColor & 0x00FFFFFF);
+   }
 }

@@ -1,31 +1,34 @@
 package dev.valkyr.client.modules;
 
-import net.minecraft.client.Minecraft;
+import dev.valkyr.client.module.Module;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.GameOptions;
 
-/** Aggressive performance mode: everything FPS Boost does, harder, plus visual-effect cuts. */
 public class PotatoModule extends OptionBoostModule {
-    public static boolean active = false;
+   public static boolean active = false;
+   private final Module.Opt lowDist = this.opt("lowdist", "Lowest render distance (4)", true);
+   private final Module.Opt effects = this.opt("effects", "Cut view bob, hurt cam & FOV effects", true);
+   private final Module.Opt mips = this.opt("mips", "Mipmaps off", true);
 
-    private final Opt lowDist = opt("lowdist", "Lowest render distance (4)", true);
-    private final Opt effects = opt("effects", "Cut view bob, hurt cam & FOV effects", true);
-    private final Opt mips = opt("mips", "Mipmaps off", true);
+   public PotatoModule() {
+      super("potato", "Potato Mode");
+   }
 
-    public PotatoModule() { super("potato", "Potato Mode"); }
-
-    @Override protected void applyAll(Minecraft mc, boolean master) {
-        active = master;
-        var o = mc.options;
-        apply("rd", o.renderDistance(), master && lowDist.value, v -> Math.min(v, 4));
-        apply("sd", o.simulationDistance(), master, v -> Math.min(v, 5));
-        apply("shadow", o.entityShadows(), master, v -> false);
-        apply("blend", o.biomeBlendRadius(), master, v -> 0);
-        apply("scale", o.entityDistanceScaling(), master, v -> Math.min(v, 0.5));
-        apply("vsync", o.enableVsync(), master, v -> false);
-        apply("fps", o.framerateLimit(), master, v -> 260);
-        apply("mips", o.mipmapLevels(), master && mips.value, v -> 0);
-        apply("bob", o.bobView(), master && effects.value, v -> false);
-        apply("fovfx", o.fovEffectScale(), master && effects.value, v -> 0.0);
-        apply("screenfx", o.screenEffectScale(), master && effects.value, v -> 0.0);
-        apply("hurt", o.damageTiltStrength(), master && effects.value, v -> 0.0);
-    }
+   @Override
+   protected void applyAll(MinecraftClient mc, boolean master) {
+      active = master;
+      GameOptions o = mc.options;
+      this.apply("rd", o.getViewDistance(), master && this.lowDist.value, (v) -> Math.min(v, 4));
+      this.apply("sd", o.getSimulationDistance(), master, (v) -> Math.min(v, 5));
+      this.apply("shadow", o.getEntityShadows(), master, (v) -> false);
+      this.apply("blend", o.getBiomeBlendRadius(), master, (v) -> 0);
+      this.apply("scale", o.getEntityDistanceScaling(), master, (v) -> Math.min(v, 0.5D));
+      this.apply("vsync", o.getEnableVsync(), master, (v) -> false);
+      this.apply("fps", o.getMaxFps(), master, (v) -> 260);
+      this.apply("mips", o.getMipmapLevels(), master && this.mips.value, (v) -> 0);
+      this.apply("bob", o.getBobView(), master && this.effects.value, (v) -> false);
+      this.apply("fovfx", o.getFovEffectScale(), master && this.effects.value, (v) -> 0.0D);
+      this.apply("screenfx", o.getDistortionEffectScale(), master && this.effects.value, (v) -> 0.0D);
+      this.apply("hurt", o.getDamageTiltStrength(), master && this.effects.value, (v) -> 0.0D);
+   }
 }

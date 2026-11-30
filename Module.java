@@ -1,53 +1,84 @@
 package dev.valkyr.client.module;
 
 import dev.valkyr.client.util.Draw;
-import net.minecraft.client.Minecraft;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.MinecraftClient;
 
 public abstract class Module {
-    public final String id, name;
-    public boolean enabled;
-    public int x, y, defX, defY;
-    public float scale = 1f;
-    public int color = 0xFFFFFFFF;
-    public boolean background = true;
-    public String category = "HUD";
-    public String description = "";
-    public float anim = 0f;   // menu switch animation
-    public float hover = 0f;  // menu card hover animation
-    public boolean rgb = false;
-    public float opacity = 0.9f;
-    public boolean sensitive = false; // hidden by Streamer Mode
+   public final String id;
+   public final String name;
+   public boolean enabled;
+   public int x;
+   public int y;
+   public int color = 0xFFFFFFFF;
+   public boolean background = true;
+   public float opacity = 0.9F;
+   public final List<Opt> options = new ArrayList<>();
 
-    /** The text colour to use right now (rainbow if RGB is on). */
-    public int col() { return rgb ? Draw.rainbow(0f) : color; }
+   protected Module(String id, String name, boolean enabled, int x, int y) {
+      this.id = id;
+      this.name = name;
+      this.enabled = enabled;
+      this.x = x;
+      this.y = y;
+   }
 
-    /** A simple on/off sub-setting shown on the module's settings page. */
-    public static class Opt {
-        public final String key, label;
-        public boolean value;
-        Opt(String key, String label, boolean value) { this.key = key; this.label = label; this.value = value; }
-    }
-    public final List<Opt> opts = new ArrayList<>();
-    protected Opt opt(String key, String label, boolean def) {
-        Opt o = new Opt(key, label, def); opts.add(o); return o;
-    }
+   public boolean isHud() {
+      return true;
+   }
 
-    protected Module(String id, String name, boolean enabledByDefault, int x, int y) {
-        this.id = id; this.name = name; this.enabled = enabledByDefault;
-        this.x = x; this.y = y; this.defX = x; this.defY = y;
-    }
+   public void tick(MinecraftClient mc) {
+   }
 
-    public void tick(Minecraft mc) {}
-    public void onDisable(Minecraft mc) {}
-    public void render(Draw d) {}
-    public boolean isHud() { return true; }
-    public int width(Draw d) { return 60; }
-    public int height(Draw d) { return 10; }
+   public void onEnable(MinecraftClient mc) {
+   }
 
-    public void toggle(Minecraft mc) {
-        enabled = !enabled;
-        if (!enabled) onDisable(mc);
-    }
+   public void onDisable(MinecraftClient mc) {
+   }
+
+   public void render(Draw d) {
+   }
+
+   public int width(Draw d) {
+      return 80;
+   }
+
+   public int height(Draw d) {
+      return 16;
+   }
+
+   public int col() {
+      return this.color;
+   }
+
+   public void setEnabled(boolean enabled, MinecraftClient mc) {
+      if (this.enabled == enabled) {
+         return;
+      }
+      this.enabled = enabled;
+      if (enabled) {
+         this.onEnable(mc);
+      } else {
+         this.onDisable(mc);
+      }
+   }
+
+   protected Opt opt(String id, String label, boolean defaultValue) {
+      Opt o = new Opt(id, label, defaultValue);
+      this.options.add(o);
+      return o;
+   }
+
+   public static class Opt {
+      public final String id;
+      public final String label;
+      public boolean value;
+
+      public Opt(String id, String label, boolean value) {
+         this.id = id;
+         this.label = label;
+         this.value = value;
+      }
+   }
 }

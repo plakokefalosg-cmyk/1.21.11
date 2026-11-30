@@ -1,67 +1,91 @@
 package dev.valkyr.client;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import dev.valkyr.client.gui.MenuScreen;
+import dev.valkyr.client.module.Module;
 import dev.valkyr.client.module.ModuleManager;
+import dev.valkyr.client.util.Cps;
 import dev.valkyr.client.util.Draw;
-import dev.valkyr.client.util.Stats;
-import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
-import net.minecraft.world.InteractionResult;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.util.Identifier;
+import org.lwjgl.glfw.GLFW;
 
 public class ValkyrClient implements ClientModInitializer {
-    public static final String ID = "valkyr";
-    public static ModuleManager modules;
-    public static KeyMapping menuKey, zoomKey, sneakKey, waypointKey;
+   public static final String MOD_ID = "valkyrclient";
+   public static final KeyBinding.Category CATEGORY = KeyBinding.Category.create(Identifier.of(MOD_ID, "main"));
 
-    @Override
-    public void onInitializeClient() {
-        modules = new ModuleManager();
-        modules.load();
+   public static KeyBinding menuKey;
+   public static KeyBinding sneakKey;
+   public static KeyBinding waypointKey;
+   public static KeyBinding zoomKey;
 
-        KeyMapping.Category cat = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ID, "main"));
-        menuKey = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.valkyr.menu", InputConstants.Type.KEYSYM, InputConstants.KEY_RSHIFT, cat));
-        zoomKey = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.valkyr.zoom", InputConstants.Type.KEYSYM, InputConstants.KEY_C, cat));
+   private static ModuleManager moduleManager;
 
-        sneakKey = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.valkyr.sneak", InputConstants.Type.KEYSYM, InputConstants.KEY_G, cat));
+   public static ModuleManager moduleManager() {
+      return moduleManager;
+   }
 
-        waypointKey = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.valkyr.waypoint", InputConstants.Type.KEYSYM, InputConstants.KEY_N, cat));
+   @Override
+   public void onInitializeClient() {
+      moduleManager = new ModuleManager();
 
-        AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
-            Minecraft mc = Minecraft.getInstance();
-            if (player == mc.player) {
-                Stats.lastReach = Math.sqrt(entity.getBoundingBox().distanceToSqr(player.getEyePosition()));
-                Stats.combo++;
+      menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+         "key.valkyrclient.menu",
+         InputUtil.Type.KEYSYM,
+         GLFW.GLFW_KEY_RIGHT_SHIFT,
+         CATEGORY
+      ));
+      sneakKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+         "key.valkyrclient.toggle_sneak",
+         InputUtil.Type.KEYSYM,
+         GLFW.GLFW_KEY_V,
+         CATEGORY
+      ));
+      waypointKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+         "key.valkyrclient.waypoint",
+         InputUtil.Type.KEYSYM,
+         GLFW.GLFW_KEY_N,
+         CATEGORY
+      ));
+      zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+         "key.valkyrclient.zoom",
+         InputUtil.Type.KEYSYM,
+         GLFW.GLFW_KEY_C,
+         CATEGORY
+      ));
+
+      ClientTickEvents.END_CLIENT_TICK.register(this::onClientTick);
+      HudRenderCallback.EVENT.register((drawContext, tickCounter) -> {
+         MinecraftClient mc = MinecraftClient.getInstance();
+         if (mc.player == null || mc.options.hudHidden || mc.currentScreen instanceof MenuScreen || mc.currentScreen instanceof dev.valkyr.client.gui.HudEditorScreen) {
+            return;
+         }
+         Draw d = new Draw(drawContext, mc);
+         for (Module m : moduleManager.getModules()) {
+            if (m.enabled && m.isHud()) {
+               drawContext.getMatrices().pushMatrix();
+               drawContext.getMatrices().translate((float)m.x, (float)m.y);
+               m.render(d);
+               drawContext.getMatrices().popMatrix();
             }
-            return InteractionResult.PASS;
-        });
+         }
+      });
+   }
 
-        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            while (menuKey.consumeClick()) mc.gui.setScreen(new MenuScreen());
-            if (mc.player != null) modules.tick(mc);
-        });
+   private void onClientTick(MinecraftClient mc) {
+      Cps.poll(mc);
 
-        HudElementRegistry.attachElementAfter(
-                VanillaHudElements.MISC_OVERLAYS,
-                Identifier.fromNamespaceAndPath(ID, "hud"),
-                (graphics, tickCounter) -> {
-                    Minecraft mc = Minecraft.getInstance();
-                    if (mc.player == null || mc.gui.hud.isHidden()) return;
-                    modules.renderHud(new Draw(graphics, mc));
-                });
+      while (menuKey.wasPressed()) {
+         if (mc.currentScreen == null) {
+            mc.setScreen(new MenuScreen());
+         }
+      }
 
-        ClientLifecycleEvents.CLIENT_STOPPING.register(modules::shutdown);
-    }
+      moduleManager.tickAll(mc);
+   }
 }

@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "id": "valkyr",
+  "id": "valkyrclient",
   "version": "${version}",
-  "name": "Valkyr Client",
-  "description": "An all-in-one client-side HUD and utility suite.",
+  "name": "ValkyrClient",
+  "description": "Custom Fabric HUD and utility client backported to Minecraft 1.21.11.",
   "authors": [
-    "You"
+    "Valkyr"
   ],
-  "icon": "assets/valkyr/icon.png",
+  "license": "MIT",
   "environment": "client",
   "entrypoints": {
     "client": [
@@ -15,7 +15,7 @@
     ]
   },
   "depends": {
-    "fabricloader": ">=0.20.1",
+    "fabricloader": ">=0.16.10",
     "minecraft": "~1.21.11",
     "java": ">=21",
     "fabric-api": "*"
